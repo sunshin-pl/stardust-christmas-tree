@@ -4,9 +4,9 @@
 
 **单个 HTML 文件**，无需构建、无需服务器，双击即可运行。
 
-> 在线体验：`https://<你的用户名>.github.io/<仓库名>/`
+> 在线体验：https://sunshin-pl.github.io/stardust-christmas-tree/
 >
-> （开启 GitHub Pages 后可访问；部署后请把这一行替换成你的真实地址）
+> 本仓库为依赖全本地化版本：Three.js、MediaPipe 模型与字体均已内置，不依赖外网 CDN。
 
 ---
 
