@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>NOEL STARDUST · 手势星尘圣诞树</title>
+<title>圣诞树</title>
 <link href="./vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -230,7 +230,7 @@ canvas#scene{position:fixed;inset:0;display:block;width:100%;height:100%;z-index
   <div class="sigil">&#10022;</div>
   <div>
     <h1>NOEL<span>STARDUST ENGINE</span></h1>
-    <p>手势驱动 · 三维粒子圣诞树</p>
+    <p>圣诞树</p>
   </div>
 </header>
 
@@ -254,7 +254,7 @@ canvas#scene{position:fixed;inset:0;display:block;width:100%;height:100%;z-index
 <!-- ============ dock ============ -->
 <div class="ui dock">
   <button id="btnCam" class="btn gold">开启摄像头</button>
-  <button id="btnUpload" class="btn">上传照片</button>
+  <button id="btnUpload" class="btn">放入回忆</button>
   <button id="btnDemo" class="btn">自动演示</button>
   <button id="btnReset" class="btn">复位视角</button>
   <input type="file" id="files" accept="image/*" multiple hidden />
@@ -293,8 +293,8 @@ canvas#scene{position:fixed;inset:0;display:block;width:100%;height:100%;z-index
   <div class="introIn">
     <div class="halo"></div>
     <p class="eyebrow">MERRY CHRISTMAS</p>
-    <h1>星尘圣诞树</h1>
-    <h2>手 势 · 粒 子 · 光</h2>
+    <h1>圣诞树</h1>
+    <h2>小吴！圣诞节快乐！</h2>
     <p class="sub">
       <b>握拳</b>，散落的星尘聚合成树；<b>张掌</b>，整座树炸开成漂浮的宇宙。<br/>
       <b>转动手腕</b>巡游视角，<b>捏合</b>从照片云中取出一张回忆放大端详。
@@ -308,7 +308,6 @@ canvas#scene{position:fixed;inset:0;display:block;width:100%;height:100%;z-index
       <button id="startCam" class="btn gold lg">开启手势控制</button>
       <button id="startNoCam" class="btn lg">先用鼠标体验</button>
     </div>
-    <p class="legal">需要摄像头权限 · 所有画面均在本地运算，不会上传<br/>Three.js r160 &nbsp;·&nbsp; MediaPipe HandLandmarker</p>
   </div>
 </div>
 
@@ -324,7 +323,7 @@ window.__noelReady = false;
     var b = document.getElementById('startCam');
     if(b){ b.classList.add('off'); }
   }
-  setTimeout(function(){ fail('资源加载超时 · 需要联网获取 Three.js 与 MediaPipe (CDN)'); }, 20000);
+  setTimeout(function(){ fail('加载较慢 · 正在从本站读取本地资源，请稍候（网络正常时会自动完成）'); }, 60000);
   window.addEventListener('error', function(e){
     var tgt = e && e.target;
     /* ignore stylesheet / webfont load failures - only scripts and real JS errors matter */
@@ -1948,6 +1947,7 @@ function updateHandIntent(dt){
 const MP_BASE = './vendor/tasks-vision';
 const MP_MODEL = './vendor/models/hand_landmarker.task';
 let landmarker = null, videoReady = false, lastResult = null, lastDetect = 0, handLostTimer = 0;
+let camStream = null;   /* 复用同一条摄像头流，避免重试时反复弹权限框 */
 
 async function loadVision(){
   const mod = await import(MP_BASE + '/vision_bundle.mjs');
@@ -1970,9 +1970,13 @@ async function loadVision(){
   return lm;
 }
 async function initCamera(){
+  if(camStream && camStream.active && el.cam.srcObject === camStream && videoReady){
+    sizeOverlay(); return camStream;      /* 已经拿到权限并在播：直接复用 */
+  }
   const stream = await navigator.mediaDevices.getUserMedia({
     video:{ width:{ideal:640}, height:{ideal:480}, facingMode:'user' }, audio:false
   });
+  camStream = stream;
   el.cam.srcObject = stream;
   await new Promise(res=>{
     let done = false;
@@ -2228,7 +2232,7 @@ el.files.addEventListener('change', async ev=>{
   }
   el.btnUpload.classList.remove('off');
   spawnBurst(new THREE.Vector3(0,2.2,0), 620, 10.0, SPARK_MIX, 3.2, [1.0,3.2]);
-  toast(ok ? ('已加入 ' + ok + ' 张照片 · 散开后捏合即可取出') : '没有可用的图片文件', 3600);
+  toast(ok ? ('已放入 ' + ok + ' 张照片 · 散开后捏合即可取出') : '没有可用的图片文件', 3600);
 });
 
 /* ============================================================
@@ -2240,12 +2244,14 @@ el.btnCam.addEventListener('click', ()=> startHandTracking());
 
 async function startHandTracking(){
   el.btnCam.classList.add('off');
-  el.camState.textContent = '初始化…';
+  el.camState.textContent = '加载模型…';
+  el.btnCam.textContent = '加载模型…';
   try{
+    /* 先取模型和 wasm，成功后再申请摄像头：模型加载失败时不会白白弹一次权限框 */
+    if(!landmarker) landmarker = await loadVision();
+    el.camState.textContent = '请求摄像头…';
     await initCamera();
     setPreviewStowed(true);      /* tracking headless: the feed is only a distraction */
-    el.camState.textContent = '加载模型…';
-    landmarker = await loadVision();
     el.btnCam.textContent = '摄像头已开启';
     el.camState.textContent = '未检测到手';
     toast('手势控制已开启 · 对着摄像头握拳或张开手掌试试', 4200);
@@ -2253,7 +2259,7 @@ async function startHandTracking(){
   }catch(err){
     console.error('[hand tracking]', err);
     el.btnCam.classList.remove('off');
-    el.btnCam.textContent = '重试摄像头';
+    el.btnCam.textContent = '重试';
     el.camState.textContent = '不可用';
     videoReady = false;
     const why = (err && (err.message || err.name)) ? (err.name === 'NotAllowedError' ? '权限被拒绝' : (err.message||err.name)) : '未知错误';
@@ -2267,7 +2273,7 @@ function closeIntro(){
 }
 el.startCam.addEventListener('click', async ()=>{
   el.startCam.classList.add('off'); el.startNoCam.classList.add('off');
-  el.loadTxt.textContent = '正在请求摄像头…';
+  el.loadTxt.textContent = '正在加载手势模型（首次约 10 MB，之后会缓存）…';
   setProgress(0.30);
   await startHandTracking();
   setProgress(1, '准备就绪');
