@@ -323,7 +323,14 @@ window.__noelReady = false;
     var b = document.getElementById('startCam');
     if(b){ b.classList.add('off'); }
   }
-  setTimeout(function(){ fail('加载较慢 · 正在从本站读取本地资源，请稍候（网络正常时会自动完成）'); }, 60000);
+  /* 单纯“慢”不标红、不锁按钮：只有真正的错误才 fail() */
+  function hint(msg, color){
+    if(window.__noelReady) return;
+    var txt = document.getElementById('loadTxt');
+    if(txt){ txt.textContent = msg; if(color) txt.style.color = color; }
+  }
+  setTimeout(function(){ hint('仍在加载场景资源 \u2026（首次访问或网络较慢时会久一些）'); }, 25000);
+  setTimeout(function(){ hint('加载较慢，可先点「先用鼠标体验」；资源就绪后手势控制也能正常开启', '#e8c87a'); }, 120000);
   window.addEventListener('error', function(e){
     var tgt = e && e.target;
     /* ignore stylesheet / webfont load failures - only scripts and real JS errors matter */
@@ -2293,6 +2300,8 @@ setTrackName('');
 syncPlayButton();
 window.__noelReady = true;
 setProgress(1, '准备就绪');
+if(el.loadTxt) el.loadTxt.style.color = '';        /* 清了超时留下的红色 */
+el.startCam.classList.remove('off');               /* 中途提示过也不影响点按钮 */
 sizeOverlay();
 onResize();
 markState(STATE.COLLAPSED);
